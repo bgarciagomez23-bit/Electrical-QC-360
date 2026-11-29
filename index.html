@@ -243,7 +243,7 @@ function openNecExample(sys,index,itemText,category){
  // Índices 0-6 corresponden a los siete primeros criterios del checklist de tableros.
  const isBoardChecklist=/tableros eléctricos/i.test(category||'');
  const boardPhotoSlugs=['gabinete-integridad','fijacion-nivelacion','frente-muerto','aberturas-sin-uso','grado-proteccion','espacio-trabajo','iluminacion-acceso','interruptor-principal','interruptores-derivados','compatibilidad-interruptores','capacidad-interruptiva-aic','capacidad-cortocircuito-equipo','estado-interruptores','identificacion-interruptores','calibre-conductores','conductores-corriente-temperatura','conexiones','torque-conexiones','empalmes-tablero','doblado-conductores','identificacion-fases','aislamiento-conductores','conductor-tierra-egc','barra-tierra-gabinete','neutro-tierra-separados','terminal-neutro-individual','puente-union-principal','placa-datos-tablero','directorio-circuitos','equipo-alimentador','arco-electrico','diagrama-unifilar'];
- const photoFile=isBoardChecklist&&index>=0&&index<boardPhotoSlugs.length?'assets/tableros/'+String(index+1).padStart(2,'0')+'-'+boardPhotoSlugs[index]+'.webp?v=20261129-individual32':null;
+ const photoFile=isBoardChecklist&&index>=0&&index<boardPhotoSlugs.length?'assets/tableros/'+String(index+1).padStart(2,'0')+'-'+boardPhotoSlugs[index]+'.webp?v=20261130-fotos-revisadas':null;
  const photoUrl=!isBoardChecklist?photoExamples[group]:null;
  window.photoExamplesFallback=null;
  const overlay=document.createElement('div');overlay.id='necExampleModal';overlay.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.72);z-index:99999;display:flex;align-items:center;justify-content:center;padding:18px';
