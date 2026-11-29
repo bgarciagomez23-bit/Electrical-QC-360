@@ -140,12 +140,17 @@ function defaultChecklistItems(name){
 }
 function createCustomChecklist(){
  const name=(document.getElementById('newChecklistName')?.value||'').trim(),area=(document.getElementById('newChecklistArea')?.value||'').trim(),category=store.checklistCategory||Object.keys(checklistItems)[0];
- if(!name)return alert('Ingresa el nombre del checklist.');
+ if(!name)return alert('Ingresa el nombre del tablero o checklist.');
  if(!area)return alert('Ingresa el área correspondiente.');
- if((store.customChecklists||[]).some(x=>x.name.toLowerCase()===name.toLowerCase()&&(x.category||Object.keys(checklistItems)[0])===category))return alert('Ya existe un checklist con ese nombre en este sistema.');
  store.customChecklists=Array.isArray(store.customChecklists)?store.customChecklists:[];
- const id='chk_'+Date.now();store.customChecklists.push({id,name,category,items:defaultChecklistItems(name),createdAt:new Date().toISOString(),area});
- store.checklistAreas=store.checklistAreas||{};store.checklistAreas[name]=area;store.selectedChecklist='custom:'+id;persist();render('Checklists');
+ // Permitir el mismo nombre de tablero en áreas diferentes; evitar duplicados solo dentro de la misma área y sistema.
+ if(store.customChecklists.some(x=>x.name.trim().toLowerCase()===name.toLowerCase()&&(x.area||'').trim().toLowerCase()===area.toLowerCase()&&(x.category||Object.keys(checklistItems)[0])===category))return alert('Ese tablero ya existe en esta área y sistema.');
+ const id='chk_'+Date.now()+'_'+Math.random().toString(36).slice(2,7);
+ store.customChecklists.push({id,name,category,items:defaultChecklistItems(name),createdAt:new Date().toISOString(),area});
+ store.checklistAreas=store.checklistAreas||{};store.checklistAreas[name]=area;
+ // Enfocar inmediatamente el área y el tablero recién creado para confirmar que quedó registrado.
+ store.selectedChecklistArea=area;store.selectedChecklistBoard=id;store.selectedChecklist='custom:'+id;
+ persist();render('Checklists');
 }
 function addChecklistItem(sys,inputId){
  sys=sys||store.checklistSystem;const input=document.getElementById(inputId||'newCheckItem'),value=(input?.value||'').trim();if(!value)return alert('Escribe el punto de inspección.');
