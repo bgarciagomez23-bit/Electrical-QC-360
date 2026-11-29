@@ -242,7 +242,45 @@ function openNecExample(sys,index,itemText,category){
  // Fotos específicas por artículo para evitar reutilizar la foto genérica de toda una categoría.
  // Índices 0-6 corresponden a los siete primeros criterios del checklist de tableros.
  const isBoardChecklist=/tableros eléctricos/i.test(category||'');
- const boardPhotoFiles=['01-gabinete-integridad.webp','02-fijacion-nivelacion.webp','03-frente-muerto.webp','04-aberturas-sin-uso.webp','05-grado-proteccion.webp','06-espacio-trabajo.webp','07-iluminacion-acceso.webp','08-interruptor-principal.webp','09-interruptores-derivados.webp','10-compatibilidad-interruptores.webp','11-capacidad-interruptiva-aic.webp','12-capacidad-cortocircuito-equipo.webp','13-estado-interruptores.webp','14-identificacion-interruptores.webp','15-calibre-conductores.webp','16-conductores-corriente-temperatura.webp','20-doblado-conductores.webp','17-conexiones.webp','19-empalmes-tablero.webp','18-torque-conexiones.webp','32-diagrama-unifilar.webp','21-identificacion-fases.webp','23-conductor-tierra-egc.webp','24-barra-tierra-gabinete.webp','22-aislamiento-conductores.webp','25-neutro-tierra-separados.webp','26-terminal-neutro-individual.webp','27-puente-union-principal.webp','28-placa-datos-tablero.webp','29-directorio-circuitos.webp','30-equipo-alimentador.webp','31-arco-electrico.webp'];
+ const boardPhotoForItem=(value)=>{
+  const t=(value||'').toLowerCase();
+  const rules=[
+   [/gabinete|corrosión|humedad|deterioro visible/,'01-gabinete-integridad.webp'],
+   [/fijado|fijación|nivelado/,'02-fijacion-nivelacion.webp'],
+   [/frente muerto|cubierta frontal/,'03-frente-muerto.webp'],
+   [/aberturas sin uso|aberturas.*cerrad/,'04-aberturas-sin-uso.webp'],
+   [/grado de protección|ambiente de instalación/,'05-grado-proteccion.webp'],
+   [/espacio de trabajo|frente al tablero/,'06-espacio-trabajo.webp'],
+   [/interruptor principal/,'08-interruptor-principal.webp'],
+   [/interruptores derivados/,'09-interruptores-derivados.webp'],
+   [/compatibles con el modelo|compatibilidad/,'10-compatibilidad-interruptores.webp'],
+   [/capacidad interruptiva|aic/,'11-capacidad-interruptiva-aic.webp'],
+   [/capacidad nominal de cortocircuito|corriente de falla disponible/,'12-capacidad-cortocircuito-equipo.webp'],
+   [/sobrecalentamiento|daños.*interruptores|interruptores firmes/,'13-estado-interruptores.webp'],
+   [/interruptores correctamente identificados/,'14-identificacion-interruptores.webp'],
+   [/calibre y tipo de los conductores/,'15-calibre-conductores.webp'],
+   [/corriente y temperatura/,'16-conductores-corriente-temperatura.webp'],
+   [/conexiones correctamente ejecutadas|conductores flojos/,'17-conexiones.webp'],
+   [/torque de conexiones/,'17-conexiones.webp'],
+   [/empalmes/,'19-empalmes-tablero.webp'],
+   [/doblado de conductores|espacio para doblado/,'18-torque-conexiones.webp'],
+   [/conductores sin aislamiento|aislamiento deteriorado/,'21-identificacion-fases.webp'],
+   [/conductor de puesta a tierra|egc/,'23-conductor-tierra-egc.webp'],
+   [/barra de tierra/,'24-barra-tierra-gabinete.webp'],
+   [/neutro y tierra separados/,'25-neutro-tierra-separados.webp'],
+   [/conductor neutro.*terminal|terminal.*neutro/,'25-neutro-tierra-separados.webp'],
+   [/puente de unión principal/,'26-terminal-neutro-individual.webp'],
+   [/identificación del tablero|características nominales/,'27-puente-union-principal.webp'],
+   [/directorio del tablero|circuitos identificados/,'28-placa-datos-tablero.webp'],
+   [/equipo que alimenta|identificación del tablero o equipo/,'29-directorio-circuitos.webp'],
+   [/arco eléctrico/,'30-equipo-alimentador.webp'],
+   [/diagrama unifilar/,'31-arco-electrico.webp']
+  ];
+  const match=rules.find(([pattern])=>pattern.test(t));
+  return match?match[1]:null;
+ };
+ const isBoardChecklist=/tableros eléctricos/i.test(category||'');
+ const photoFile=isBoardChecklist?boardPhotoForItem(item):null;
  const photoFile=isBoardChecklist&&index>=0&&index<boardPhotoFiles.length?'assets/tableros/'+boardPhotoFiles[index]+'?v=20261130-mapeo-corregido':null;
  const photoUrl=!isBoardChecklist?photoExamples[group]:null;
  window.photoExamplesFallback=null;
