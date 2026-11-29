@@ -108,6 +108,8 @@ function renderChecklists(){
  store.checkstate=store.checkstate||{};store.checklistAreas=store.checklistAreas||{};store.customChecklists=Array.isArray(store.customChecklists)?store.customChecklists:[];
  const categories=Object.keys(checklistItems),category=categories.includes(store.checklistCategory)?store.checklistCategory:categories[0];store.checklistCategory=category;
  const custom=store.customChecklists.filter(x=>(x.category||categories[0])===category);
+ // Migrar tableros antiguos de Trincheras que todavía conservan la plantilla genérica de 10 puntos.
+ if(category==='Trincheras'){let migrated=false;for(const c of store.customChecklists.filter(x=>(x.category||categories[0])===category)){if(Array.isArray(c.items)&&JSON.stringify(c.items)===JSON.stringify(defaultChecklistItems(c.name))){c.items=checklistItems.Trincheras.slice();migrated=true;}}if(migrated)persist();}
  const areas=[...new Set(custom.map(x=>(x.area||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
  if(!areas.includes(store.selectedChecklistArea))store.selectedChecklistArea=areas[0]||'';
  const selectedArea=store.selectedChecklistArea,matched=custom.filter(x=>(x.area||'').trim()===selectedArea);
@@ -146,7 +148,7 @@ function createCustomChecklist(){
  // Permitir el mismo nombre de tablero en áreas diferentes; evitar duplicados solo dentro de la misma área y sistema.
  if(store.customChecklists.some(x=>x.name.trim().toLowerCase()===name.toLowerCase()&&(x.area||'').trim().toLowerCase()===area.toLowerCase()&&(x.category||Object.keys(checklistItems)[0])===category))return alert('Ese tablero ya existe en esta área y sistema.');
  const id='chk_'+Date.now()+'_'+Math.random().toString(36).slice(2,7);
- store.customChecklists.push({id,name,category,items:defaultChecklistItems(name),createdAt:new Date().toISOString(),area});
+ store.customChecklists.push({id,name,category,items:(category==='Trincheras'?checklistItems.Trincheras.slice():defaultChecklistItems(name)),createdAt:new Date().toISOString(),area});
  store.checklistAreas=store.checklistAreas||{};store.checklistAreas[name]=area;
  // Enfocar inmediatamente el área y el tablero recién creado para confirmar que quedó registrado.
  store.selectedChecklistArea=area;store.selectedChecklistBoard=id;store.selectedChecklist='custom:'+id;
