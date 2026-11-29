@@ -241,7 +241,7 @@ function openNecExample(sys,index,itemText,category){
  };
  // Fotos específicas por artículo para evitar reutilizar la foto genérica de toda una categoría.
  // Índices 0-6 corresponden a los siete primeros criterios del checklist de tableros.
- const isBoardChecklist=/tableros eléctricos/i.test(sys);
+ const isBoardChecklist=/tableros eléctricos/i.test(category||'');
  const photoTile=isBoardChecklist&&index>=0&&index<16?index:null;
  const photoUrl=!isBoardChecklist?photoExamples[group]:null;
  window.photoExamplesFallback=null;
