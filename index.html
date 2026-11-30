@@ -195,15 +195,12 @@ function renderChecklists(){
    if(!Array.isArray(c.items))continue;
    const isHesp=c.items.length===10&&/Interior de la caja limpio/i.test(c.items[0])&&/Cuerpo, paredes, fondo, marco y tapa/i.test(c.items[1])&&/Conductores, cuando estén instalados/i.test(c.items[8]);
    if(isHesp){
-    const oldItems=c.items.slice(),kept=[0,1,2,3,4,5,8];
-    const revised=kept.map(i=>oldItems[i]);
-    revised[1]='Cuerpo de la caja, paredes, fondo, marco y tapa en buen estado, sin fisuras, desprendimientos, deformaciones ni daños que comprometan su integridad estructural; tapa correctamente asentada y ajustada.';
-    revised[6]='Conductores instalados correctamente, ordenados e identificados, sin daños en el aislamiento; verificar radios de curvatura, separación entre conductores y espacio suficiente para el halado, inspección y mantenimiento.';
-    const oldName=c.name,oldState={};
-    kept.forEach((oldIndex,newIndex)=>{const value=store.checkstate[oldName+'_'+oldIndex];if(value)oldState[newIndex]=value;});
-    for(let i=0;i<oldItems.length;i++)delete store.checkstate[oldName+'_'+i];
-    Object.entries(oldState).forEach(([i,value])=>store.checkstate[oldName+'_'+i]=value);
-    c.items=revised;migrated=true;
+    const revised=c.items.slice();
+    if(revised.length===7){
+     revised[1]='Caja, paredes, fondo, marco y tapa sin fisuras ni deformaciones; tapa correctamente asentada.';
+     revised[6]='Conductores ordenados e identificados, sin daños; radios de curvatura y espacio para maniobra adecuados.';
+     c.items=revised;migrated=true;
+    }
    }else{
     const legacy=JSON.stringify(c.items)===JSON.stringify(defaultChecklistItems(c.name))||(c.items.length===10&&c.items[0]==='Identificación del equipo, tablero y circuitos coincide con planos');
     if(legacy){c.items=cajasHItems.slice();migrated=true;}
@@ -240,7 +237,11 @@ function openNecExample(sys,index,itemText,category){
  ["El interior debe entregarse limpio para evitar daños, obstrucciones y dificultades durante el halado y mantenimiento.","Retira y verifica ausencia de basura, alambres sobrantes, formaleta, concreto suelto, piedras ajenas al piedrín especificado, lodo y otros residuos. Confirma que entradas y fondo estén despejados.","La NEC 110.12 requiere ejecución mecánica adecuada y ordenada. La limpieza final y retiro de residuos se establece como criterio de calidad y recepción del proyecto.","NEC 110.12; criterio QA/QC del proyecto"],
  ["Los conductores, empalmes y terminaciones instalados deben ser adecuados para lugares mojados y conservar su integridad.","Revisa aislamiento, cortes, abrasión, aplastamientos, organización y radios de curvatura. Verifica que empalmes y terminaciones estén listados para lugares mojados. Observa humedad o agua acumulada y confirma que el drenaje corresponda al diseño aprobado; no improvises perforaciones.","NEC 300.5(B) considera mojadas las instalaciones subterráneas; NEC 314.30(C) exige que los conductores y los empalmes o terminaciones en la handhole sean adecuados para lugares mojados. Aplican también 314.15 cuando corresponda y 300.4 para protección contra daño físico.","NEC 300.5(B); 314.30(C); 314.15; 300.4"],
  ["La caja debe permanecer accesible y localizable; marco y tapa deben quedar correctamente asentados, identificados y asegurados. Verificar bonding cuando corresponda.","Comprueba acceso sin excavación de superficies terminadas, salvo excepción aplicable. Revisa asiento y ajuste de tapa, identificación (por ejemplo, ELECTRIC) y método de apertura. Si existen tapas metálicas o superficies conductoras expuestas, verifica bonding según el tipo de circuito.","NEC 314.29(B) establece accesibilidad de cajas subterráneas. NEC 314.30(D) establece identificación y condiciones de apertura de tapas y bonding de partes metálicas cuando corresponda; aplicar 250.92 para servicios o 250.96(A) para alimentadores/circuitos derivados.","NEC 314.29(B); 314.30(D); 250.92; 250.96(A)"]
- ];const entry=board?data[index]:handhole?handholeData[index]:null;
+ ];const handholeDataHesp=handholeData.map(x=>x.slice());
+ handholeDataHesp[1]=["La caja, sus paredes, fondo, marco y tapa deben conservar su integridad, sin fisuras ni deformaciones; la tapa debe quedar correctamente asentada.","Inspecciona el concreto y los elementos de cierre. Verifica que no existan grietas, desprendimientos o daños y que la tapa ajuste correctamente sobre el marco.","NEC 314.30 requiere que la envolvente tipo handhole soporte las cargas previsibles de su ubicación. La condición de la tapa y su instalación deben cumplir el detalle aprobado y las instrucciones del fabricante.","NEC 314.30; 110.12; planos y fabricante"];
+ handholeDataHesp[6]=["Los conductores deben quedar ordenados e identificados, sin daños; respetar radios de curvatura y disponer de espacio suficiente para maniobra.","Verifica el estado del aislamiento, la identificación y disposición de los conductores. Comprueba que respeten los radios de curvatura permitidos y que exista espacio suficiente para su halado y mantenimiento.","Los conductores, empalmes y terminaciones en cajas subterráneas deben ser adecuados para lugares mojados. La disposición y el radio de curvatura deben respetar las especificaciones del conductor y del fabricante. NEC 300.5(B) y 314.30(C).","NEC 300.5(B); 314.30(C); fabricante"];
+ const isHesp=/H-ESP/i.test(sys);
+ const entry=board?data[index]:handhole?(isHesp?handholeDataHesp[index]:handholeData[index]):null;
  if(entry&&entry[3])ref=entry[3];
  const handholePhotos=[
  {url:'https://static.wixstatic.com/media/40119b_b359664926cd4a3480c39bf4c13fab62~mv2.png/v1/fill/w_1300%2Ch_1300%2Cal_c/40119b_b359664926cd4a3480c39bf4c13fab62~mv2.png',caption:'Caja prefabricada de concreto; revisar paredes, bordes e integridad estructural.'},
@@ -249,7 +250,7 @@ function openNecExample(sys,index,itemText,category){
  {url:'https://www.electricconduitconstruction.com/media/zhuantcb/fiber-and-power-2.jpg',caption:'Ductos y cables en caja subterránea; contrastar la cota vertical con el plano del proyecto.'},
  {url:'https://caslec.com.au/site/uploads/2016/08/Service_Mains-2.jpg',caption:'Entradas de canalizaciones a una caja; revisar alineación y acabado.'},
  {url:'https://championfiberglass.com/wp-content/uploads/2023/08/Corscale-Gainesville-Crossing-Data-Center-GCDC2-1024x768.jpg',caption:'Banco de ductos entrando a caja; referencia para continuidad y disposición.'},
- {url:'https://www.electricconduitconstruction.com/media/3djjg5m1/hand-hole-with-slack-fiber_edited.jpg',caption:'Interior de handhole con elementos de halado; para este proyecto comprobar guía individual en cada ducto.'},
+ {url:'https://www.electricconduitconstruction.com/media/3djjg5m1/hand-hole-with-slack-fiber_edited.jpg',caption:'Conductores organizados dentro de una caja; revisar aislamiento, identificación, radios de curvatura y espacio para maniobra.'},
  {url:'https://www.yamasita-e.co.jp/library/62e2667b5f6943b86b898223/69e0ad15d8625e24b5fdea1d.jpg',caption:'Instalación de ductos en caja subterránea; referencia para limpieza y retiro de residuos.'},
  {url:'https://www.electricconduitconstruction.com/media/3djjg5m1/hand-hole-with-slack-fiber_edited.jpg',caption:'Conductores organizados dentro de una caja; revisar aislamiento, radios de curvatura y aptitud para lugar mojado.'},
  {url:'https://3.bp.blogspot.com/-DdLORT-Vlkk/WKdqotW-S_I/AAAAAAAABKY/xrfQkieUbi83tHC1Hn2tzXiiepj61SBLACLcB/s1600/Quazite-24x36%2BInstallation%2B-4.JPG',caption:'Colocación de tapa en caja subterránea; revisar asiento, ajuste, identificación y acceso.'}
