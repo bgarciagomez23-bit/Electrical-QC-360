@@ -193,7 +193,7 @@ function renderChecklists(){
   let migrated=false;
   for(const c of store.customChecklists.filter(x=>(x.category||categories[0])===category)){
    if(!Array.isArray(c.items))continue;
-   const isHesp=c.items.length===10&&/Interior de la caja limpio/i.test(c.items[0])&&/Cuerpo, paredes, fondo, marco y tapa/i.test(c.items[1])&&/Conductores, cuando estén instalados/i.test(c.items[8]);
+   const isHesp=/H-ESP/i.test(c.name)&&c.items.length===10;
    if(isHesp){
     const oldName=c.name,oldItems=c.items.slice(),keep=[0,1,2,3,4,5,8],nextState={};
     keep.forEach((oldIndex,newIndex)=>{const value=store.checkstate[oldName+'_'+oldIndex];if(value)nextState[newIndex]=value;});
@@ -203,7 +203,7 @@ function renderChecklists(){
     c.items[1]='Caja, paredes, fondo, marco y tapa sin fisuras ni deformaciones; tapa correctamente asentada.';
     c.items[6]='Conductores ordenados e identificados, sin daños; radios de curvatura y espacio para maniobra adecuados.';
     migrated=true;
-   }else if(c.items.length===7&&/Interior de la caja limpio/i.test(c.items[0])&&/Caja, paredes, fondo, marco y tapa/i.test(c.items[1])){
+   }else if(/H-ESP/i.test(c.name)&&c.items.length===7){
     c.items[1]='Caja, paredes, fondo, marco y tapa sin fisuras ni deformaciones; tapa correctamente asentada.';
     c.items[6]='Conductores ordenados e identificados, sin daños; radios de curvatura y espacio para maniobra adecuados.';
     migrated=true;
@@ -273,7 +273,10 @@ function openNecExample(sys,index,itemText,category){
  const overlay=document.createElement('div');
  overlay.id='necExampleModal';
  overlay.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.72);z-index:99999;display:flex;align-items:center;justify-content:center;padding:18px';
- overlay.innerHTML='<div role="dialog" aria-modal="true" style="background:white;color:#0f172a;width:min(760px,100%);max-height:90vh;overflow:auto;border-radius:16px;padding:22px;box-shadow:0 20px 60px #0005"><div style="display:flex;align-items:center;gap:12px"><h2 style="margin:0;flex:1;font-size:20px">Guía de inspección</h2><button class="btn secondary sm" data-close-nec="1">Cerrar ✕</button></div><p style="margin:14px 0 6px;font-weight:700;line-height:1.4">'+esc(item)+'</p>'+photo+'<section style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;margin-top:12px"><b>Descripción del requisito</b><p style="margin:6px 0 0;line-height:1.55">'+esc(description)+'</p></section><section style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;margin-top:10px"><b>¿Qué debes revisar?</b><p style="margin:6px 0 0;line-height:1.55">'+esc(inspection)+'</p></section><section style="background:#eff6ff;border-left:4px solid #2563eb;border-radius:8px;padding:12px;margin-top:10px"><b>Extracto explicado de la referencia NEC</b><p style="margin:6px 0 0;line-height:1.55">'+esc(extract)+'</p><p style="margin:8px 0 0;color:#1d4ed8;font-size:13px;font-weight:600">'+esc(ref)+'</p></section><small style="display:block;color:#64748b;margin-top:12px">Resumen explicativo, no transcripción literal del NEC. Confirmar la edición adoptada, las tablas aplicables, planos y especificaciones del fabricante.</small></div>';
+ const handholeRef=handhole&&entry&&entry[3]&&!/requisito QA\\/QC|criterio QA\\/QC|detalle constructivo del proyecto/i.test(entry[3])?'<p style="margin:12px 0 0;color:#475569;font-size:13px"><b>Referencia:</b> '+esc(entry[3])+'</p>':'';
+ const handholeContent='<section style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:14px;margin-top:14px"><b>Qué revisar</b><p style="margin:6px 0 0;line-height:1.55">'+esc(inspection)+'</p>'+handholeRef+'</section>';
+ const generalContent=photo+'<section style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;margin-top:12px"><b>Descripción del requisito</b><p style="margin:6px 0 0;line-height:1.55">'+esc(description)+'</p></section><section style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;margin-top:10px"><b>¿Qué debes revisar?</b><p style="margin:6px 0 0;line-height:1.55">'+esc(inspection)+'</p></section><section style="background:#eff6ff;border-left:4px solid #2563eb;border-radius:8px;padding:12px;margin-top:10px"><b>Extracto explicado de la referencia NEC</b><p style="margin:6px 0 0;line-height:1.55">'+esc(extract)+'</p><p style="margin:8px 0 0;color:#1d4ed8;font-size:13px;font-weight:600">'+esc(ref)+'</p></section><small style="display:block;color:#64748b;margin-top:12px">Resumen explicativo, no transcripción literal del NEC. Confirmar la edición adoptada, las tablas aplicables, planos y especificaciones del fabricante.</small>';
+ overlay.innerHTML='<div role="dialog" aria-modal="true" style="background:white;color:#0f172a;width:min(760px,100%);max-height:90vh;overflow:auto;border-radius:16px;padding:22px;box-shadow:0 20px 60px #0005"><div style="display:flex;align-items:center;gap:12px"><h2 style="margin:0;flex:1;font-size:20px">Guía de inspección</h2><button class="btn secondary sm" data-close-nec="1">Cerrar ✕</button></div><p style="margin:14px 0 6px;font-weight:700;line-height:1.4">'+esc(item)+'</p>'+(handhole?handholeContent:generalContent)+'</div>';
  overlay.querySelector('[data-close-nec]').addEventListener('click',()=>overlay.remove());
  overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove()});
  document.body.appendChild(overlay);
