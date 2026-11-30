@@ -189,7 +189,28 @@ function renderChecklists(){
  // Migrar tableros antiguos de Trincheras que todavía conservan la plantilla genérica de 10 puntos.
  if(category==='Trincheras'){let migrated=false;for(const c of store.customChecklists.filter(x=>(x.category||categories[0])===category)){if(Array.isArray(c.items)&&JSON.stringify(c.items)===JSON.stringify(defaultChecklistItems(c.name))){c.items=checklistItems.Trincheras.slice();migrated=true;}}if(migrated)persist();}
  if(category==='Tableros eléctricos'){let migrated=false;for(const c of store.customChecklists.filter(x=>(x.category||categories[0])===category)){const legacy=Array.isArray(c.items)&&JSON.stringify(c.items)===JSON.stringify(defaultChecklistItems(c.name));if(legacy){c.items=checklistItems['Tableros eléctricos'].slice();migrated=true;}}if(migrated)persist();}
- if(category==='Cajas H'){let migrated=false;for(const c of store.customChecklists.filter(x=>(x.category||categories[0])===category)){const legacy=Array.isArray(c.items)&&(JSON.stringify(c.items)===JSON.stringify(defaultChecklistItems(c.name))||(c.items.length===10&&c.items[0]==='Identificación del equipo, tablero y circuitos coincide con planos'));if(legacy){c.items=cajasHItems.slice();migrated=true;}}if(migrated)persist();}
+ if(category==='Cajas H'){
+  let migrated=false;
+  for(const c of store.customChecklists.filter(x=>(x.category||categories[0])===category)){
+   if(!Array.isArray(c.items))continue;
+   const isHesp=c.items.length===10&&/Interior de la caja limpio/i.test(c.items[0])&&/Cuerpo, paredes, fondo, marco y tapa/i.test(c.items[1])&&/Conductores, cuando estén instalados/i.test(c.items[8]);
+   if(isHesp){
+    const oldItems=c.items.slice(),kept=[0,1,2,3,4,5,8];
+    const revised=kept.map(i=>oldItems[i]);
+    revised[1]='Cuerpo de la caja, paredes, fondo, marco y tapa en buen estado, sin fisuras, desprendimientos, deformaciones ni daños que comprometan su integridad estructural; tapa correctamente asentada y ajustada.';
+    revised[6]='Conductores instalados correctamente, ordenados e identificados, sin daños en el aislamiento; verificar radios de curvatura, separación entre conductores y espacio suficiente para el halado, inspección y mantenimiento.';
+    const oldName=c.name,oldState={};
+    kept.forEach((oldIndex,newIndex)=>{const value=store.checkstate[oldName+'_'+oldIndex];if(value)oldState[newIndex]=value;});
+    for(let i=0;i<oldItems.length;i++)delete store.checkstate[oldName+'_'+i];
+    Object.entries(oldState).forEach(([i,value])=>store.checkstate[oldName+'_'+i]=value);
+    c.items=revised;migrated=true;
+   }else{
+    const legacy=JSON.stringify(c.items)===JSON.stringify(defaultChecklistItems(c.name))||(c.items.length===10&&c.items[0]==='Identificación del equipo, tablero y circuitos coincide con planos');
+    if(legacy){c.items=cajasHItems.slice();migrated=true;}
+   }
+  }
+  if(migrated)persist();
+ }
  const areas=[...new Set(custom.map(x=>(x.area||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
  if(!areas.includes(store.selectedChecklistArea))store.selectedChecklistArea=areas[0]||'';
  const selectedArea=store.selectedChecklistArea,matched=custom.filter(x=>(x.area||'').trim()===selectedArea);
