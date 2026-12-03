@@ -101,7 +101,7 @@ function qcPrintDocument(title,subtitle,meta,metrics,sections,note){
  const w=window.open('','_blank');if(!w){alert('Permite ventanas emergentes para imprimir el reporte');return}
  const metaHtml=(meta||[]).filter(x=>x&&x[1]!==undefined&&x[1]!==null&&String(x[1]).trim()!=='').map(x=>'<div class="qc-meta-item"><span>'+esc(x[0])+'</span><b>'+esc(x[1])+'</b></div>').join('');
  const metricsHtml=(metrics||[]).length?'<div class="qc-metrics">'+metrics.map((x,i)=>'<div class="qc-metric"><b class="qc-metric-value qc-tone-'+(x[2]||['navy','amber','teal','slate'][i%4])+'">'+esc(x[1])+'</b><span>'+esc(x[0])+'</span></div>').join('')+'</div>':'';
- const isChecklistReport=title==='Protocolo de inspección';
+ const isChecklistReport=title==='Protocolo de inspección'||String(title||'').startsWith('Checklists del área ·')||String(title||'').startsWith('Protocolos de inspección ·');
  const checklistBrand='<header class="qc-header qc-checklist-header"><div class="qc-checklist-mark"><img src="assets/logo-reporte.svg" alt="Logotipo" style="display:block;width:100%;height:100%;object-fit:contain"></div><div class="qc-checklist-brand"><h1>Reporte de revisiones</h1><p>Proyecto Hamilton&nbsp; · &nbsp;Navitta Supervisión&nbsp; · &nbsp;ObraCheck</p></div></header>';
  const html='<!doctype html><html lang="es"><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>'+
  '@page{size:letter;margin:13mm 12mm 17mm;@bottom-left{content:"ELECTRICAL QC 360 · CONTROL DE CALIDAD";font:8px Arial;color:#718096}@bottom-right{content:"Página " counter(page);font:8px Arial;color:#718096}}'+
