@@ -492,16 +492,20 @@ function checklistAreaPrintTable(items,stateKey,isBoard){
 function printAllChecklistsForArea(area){
  const list=(store.customChecklists||[]).filter(c=>(c.area||'').trim().toLowerCase()===String(area||'').trim().toLowerCase());
  if(!list.length)return alert('No hay checklists asociados a esta área.');
- const sections=[],metrics=[];
+ const sections=[],rows=[];
+ let total=0,conformes=0,noConformes=0,noAplica=0,pendientes=0;
  list.forEach(c=>{
   const key='custom:'+c.id,items=c.items||[],isBoard=(c.category||'')==='Tableros eléctricos';
   const values=isBoard?items.flatMap((_,i)=>boardVisibleSubcriteria(i).map(({j})=>checklistSubStatus(key,i,j))):items.map((_,i)=>checklistItemStatus(key,i));
   const done=values.filter(v=>v==='done').length,nc=values.filter(v=>v==='nc').length,na=values.filter(v=>v==='na').length,pending=values.filter(v=>v==='pending').length;
+  total+=values.length;conformes+=done;noConformes+=nc;noAplica+=na;pendientes+=pending;
+  rows.push('<tr><td>'+esc(c.name)+'</td><td style="text-align:center">'+values.length+'</td><td style="text-align:center">'+done+'</td><td style="text-align:center">'+nc+'</td><td style="text-align:center">'+na+'</td><td style="text-align:center">'+pending+'</td></tr>');
   sections.push(qcPrintSection((c.category||'Checklist')+' · '+c.name,checklistAreaPrintTable(items,key,isBoard)));
   sections.push(qcPrintSection('Notas generales · '+c.name,'<div style="white-space:pre-wrap;min-height:42px;padding:8px;border:1px solid #cbd5e1">'+esc((store.checklistNotes||{})[key]||'')+'</div>'));
-  metrics.push([c.name+' · total',values.length,'navy'],[c.name+' · conformes',done,'teal'],[c.name+' · no conformes',nc,nc?'amber':'teal'],[c.name+' · no aplica',na,'slate'],[c.name+' · pendientes',pending,pending?'amber':'teal']);
  });
- qcPrintDocument('Checklists del área · '+area,'Reporte consolidado de inspecciones QA/QC',[['Área',area],['Checklists incluidos',list.length],['Fecha',new Date().toLocaleDateString('es-GT')]],metrics,sections,'Se incluyen todos los checklists personalizados asociados al área seleccionada, independientemente del tipo de inspección.');
+ const summaryTable='<div class="qc-table-wrap"><table class="qc-table"><thead><tr><th>Checklist / tablero</th><th style="text-align:center">Total</th><th style="text-align:center">Conformes</th><th style="text-align:center">No conformes</th><th style="text-align:center">No aplica</th><th style="text-align:center">Pendientes</th></tr></thead><tbody>'+rows.join('')+'<tr><th>TOTAL DEL ÁREA</th><th style="text-align:center">'+total+'</th><th style="text-align:center">'+conformes+'</th><th style="text-align:center">'+noConformes+'</th><th style="text-align:center">'+noAplica+'</th><th style="text-align:center">'+pendientes+'</th></tr></tbody></table></div>';
+ sections.unshift(qcPrintSection('Detalle por checklist',summaryTable));
+ qcPrintDocument('Checklists del área · '+area,'Reporte consolidado de inspecciones QA/QC',[['Área',area],['Checklists incluidos',list.length],['Fecha',new Date().toLocaleDateString('es-GT')]], [['Puntos evaluados',total,'navy'],['Conformes',conformes,'teal'],['No conformes',noConformes,noConformes?'amber':'teal'],['No aplica',noAplica,'slate']],sections,'Después del resumen ejecutivo se incluye el detalle completo de cada checklist y sus notas generales.');
 }
 function printChecklistPrompt(sys){
  const custom=(store.customChecklists||[]).find(c=>c.id===sys)||(store.customChecklists||[]).find(c=>c.name===sys);
