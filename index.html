@@ -782,8 +782,13 @@ function saveWeeklyActivity(id){
  if(!title||!date){alert('Ingresa la actividad y su fecha.');return}
  if(startTime&&endTime&&endTime<startTime){alert('La hora de finalización no puede ser anterior a la hora de inicio.');return}
  store.weeklyActivities=Array.isArray(store.weeklyActivities)?store.weeklyActivities:[];
- let a=store.weeklyActivities.find(x=>x.id===id);
- if(!a){a={id:'wpa_'+Date.now(),createdAt:new Date().toISOString()};store.weeklyActivities.push(a)}
+ let a=id?store.weeklyActivities.find(x=>String(x.id)===String(id)):null;
+ if(!a){
+  let newId='';
+  do{newId='wpa_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,10)}while(store.weeklyActivities.some(x=>String(x.id)===newId));
+  a={id:newId,createdAt:new Date().toISOString()};
+  store.weeklyActivities.push(a);
+ }
  Object.assign(a,{title,date,startTime,endTime,area:$('#wpArea').value.trim(),priority:$('#wpPriority').value,status:$('#wpStatus').value,detail:$('#wpDetail').value.trim(),updatedAt:new Date().toISOString()});
  persist();$('#modalback').style.display='none';render('Planificación semanal');
 }
