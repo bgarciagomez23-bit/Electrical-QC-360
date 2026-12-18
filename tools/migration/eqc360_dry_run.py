@@ -1,28 +1,19 @@
 #!/usr/bin/env python3
-"""Read-only audit/dry-run planner for ELECTRICAL QC 360 JSON exports.
-
-This tool never connects to Firebase or Cloudflare and never writes to the source.
-It emits a compact JSON report; it deliberately does not export record payloads or
-embedded photos. Run a separate reviewed exporter for an isolated D1 staging import.
-"""
-from __future__ import annotations
-
-import argparse
-import hashlib
-import json
+"""Read-only ELECTRICAL QC 360 backup audit. No Firebase/Cloudflare access."""
+import argparse, hashlib, json
 from pathlib import Path
 from typing import Any
 
+RECORD_COLLECTIONS = {
+    'areas','inspections','equipmentSurvey','reminders','projects',
+    'customChecklists','dailyReports','measurements','weeklyActivities',
+    'lightingForceRows','tests','ncs','materials','releases','assets'
+}
 
 def canonical_bytes(value: Any) -> bytes:
-    return json.dumps(value, ensure_ascii=False, sort_keys=True,
-                      separators=(",", ":"), default=str).encode("utf-8")
-
-
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':'), default=str).encode('utf-8')
 def digest(value: Any) -> str:
     return hashlib.sha256(canonical_bytes(value)).hexdigest()
-
-
 def walk(value: Any):
     if isinstance(value, dict):
         for key, child in value.items():
@@ -30,123 +21,46 @@ def walk(value: Any):
             yield from walk(child)
     elif isinstance(value, list):
         for child in value:
-            yield "", child
+            yield '', child
             yield from walk(child)
-
-
-def photo_audit(store: dict[str, Any]) -> dict[str, int]:
-    data_uris = 0
-    data_uri_chars = 0
-    url_refs = 0
-    local_refs = 0
-    for _, value in walk(store):
-        if isinstance(value, str):
-            low = value.lower()
-            if low.startswith("data:image/") and ";base64," in low:
-                data_uris += 1
-                data_uri_chars += len(value)
-            elif low.startswith(("https://", "http://")) and any(
-                token in low for token in ("image", "photo", "upload", "storage", ".jpg", ".jpeg", ".png", ".webp")
-            ):
-                url_refs += 1
-            elif low.startswith(("blob:", "file:")):
-                local_refs += 1
-    return {
-        "embedded_image_data_uris": data_uris,
-        "embedded_image_data_uri_characters": data_uri_chars,
-        "possible_remote_photo_urls": url_refs,
-        "local_blob_or_file_references": local_refs,
-    }
-
-
-def build_report(source: Path) -> dict[str, Any]:
-    raw = source.read_bytes()
-    document = json.loads(raw)
-    if not isinstance(document, dict) or not isinstance(document.get("store"), dict):
-        raise ValueError("Expected an export object containing a store object")
-
-    store = document["store"]
-    collections: dict[str, Any] = {}
-    planned_rows = 0
-    synthetic_ids = 0
-    duplicate_ids = 0
-
-    for name, value in store.items():
-        if isinstance(value, list):
-            seen: set[str] = set()
-            missing_id_count = 0
-            duplicate_count = 0
-            row_hashes = []
-            for position, item in enumerate(value):
-                existing = item.get("id") if isinstance(item, dict) else None
-                content_hash = digest(item)
-                if existing is not None and str(existing).strip():
-                    record_id = str(existing)
-                else:
-                    missing_id_count += 1
-                    synthetic_ids += 1
-                    record_id = f"dryrun:{name}:{position:06d}:{content_hash[:16]}"
-                if record_id in seen:
-                    duplicate_count += 1
-                seen.add(record_id)
-                row_hashes.append(content_hash)
-            planned_rows += len(value)
-            duplicate_ids += duplicate_count
-            collections[name] = {
-                "kind": "record_collection",
-                "source_count": len(value),
-                "planned_rows": len(value),
-                "missing_id_count": missing_id_count,
-                "duplicate_id_count": duplicate_count,
-                "content_hashes_sha256": row_hashes,
-            }
+def photo_audit(store):
+    embedded=[]; remote=[]; local=[]
+    for path, value in walk(store):
+        if not isinstance(value, str): continue
+        low=value.lower()
+        if low.startswith('data:image/') and ';base64,' in low:
+            header, payload=value.split(',',1)
+            embedded.append({'field_path_hint':path or '(array item)','mime_header':header.split(';')[0][5:],'encoded_characters':len(payload),'encoded_sha256':hashlib.sha256(payload.encode()).hexdigest()})
+        elif low.startswith(('https://','http://')) and any(t in low for t in ('image','photo','upload','storage','.jpg','.jpeg','.png','.webp')):
+            remote.append({'field_path_hint':path or '(array item)','url_host_hint':value.split('/')[2] if '://' in value else ''})
+        elif low.startswith(('blob:','file:')): local.append({'field_path_hint':path or '(array item)','scheme':low.split(':',1)[0]})
+    return {'embedded_image_data_uris':len(embedded),'embedded_image_data_uri_characters':sum(x['encoded_characters'] for x in embedded),'embedded_image_data_uri_details':embedded,'possible_remote_photo_urls':len(remote),'remote_photo_reference_hints':remote,'local_blob_or_file_references':len(local),'local_reference_hints':local}
+def build_report(source: Path):
+    raw=source.read_bytes(); doc=json.loads(raw)
+    if not isinstance(doc,dict) or not isinstance(doc.get('store'),dict): raise ValueError('Expected export object containing store')
+    store=doc['store']; collections={}; planned=synthetic=duplicates=0; unknown=[]
+    for name,value in store.items():
+        if name in RECORD_COLLECTIONS:
+            if not isinstance(value,list): raise ValueError(f'{name} should be a list')
+            seen=set(); missing=dups=0; hashes=[]
+            for pos,item in enumerate(value):
+                existing=item.get('id') if isinstance(item,dict) else None
+                h=digest(item); rid=str(existing) if existing is not None and str(existing).strip() else f'dryrun:{name}:{pos:06d}:{h[:16]}'
+                if not (existing is not None and str(existing).strip()): missing+=1; synthetic+=1
+                if rid in seen: dups+=1
+                seen.add(rid); hashes.append(h)
+            planned+=len(value); duplicates+=dups
+            collections[name]={'kind':'record_collection','source_count':len(value),'planned_rows':len(value),'missing_id_count':missing,'duplicate_id_count':dups,'content_hashes_sha256':hashes}
         else:
-            collections[name] = {
-                "kind": "app_state",
-                "source_key_count": len(value) if isinstance(value, (dict, str, list)) else 1,
-                "payload_sha256": digest(value),
-            }
-
-    return {
-        "tool": "eqc360-read-only-dry-run",
-        "source_file": source.name,
-        "source_bytes": len(raw),
-        "source_sha256": hashlib.sha256(raw).hexdigest(),
-        "json_valid": True,
-        "app": document.get("app"),
-        "exported_at": document.get("exportedAt"),
-        "collections": collections,
-        "summary": {
-            "store_keys": len(store),
-            "planned_record_rows": planned_rows,
-            "synthetic_ids_required": synthetic_ids,
-            "duplicate_ids_detected": duplicate_ids,
-            "photos": photo_audit(store),
-        },
-        "safety": {
-            "source_modified": False,
-            "firebase_contacted": False,
-            "cloudflare_contacted": False,
-            "data_imported": False,
-            "payloads_or_photos_written_to_report": False,
-        },
-        "next_gate": "Review ID collisions and photo classification before building any staging importer.",
-    }
-
-
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("backup", type=Path, help="Path to the original JSON export")
-    parser.add_argument("--report", type=Path, help="Optional report output path; defaults to stdout")
-    args = parser.parse_args()
-    report = build_report(args.backup)
-    rendered = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
-    if args.report:
-        args.report.write_text(rendered, encoding="utf-8")
-    else:
-        print(rendered, end="")
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
+            if isinstance(value,dict): shape='object_map'
+            elif isinstance(value,list): shape='state_array'
+            else: shape=type(value).__name__
+            collections[name]={'kind':'app_state','shape':shape,'entry_count':len(value) if isinstance(value,(dict,list,str)) else None,'payload_sha256':digest(value)}
+            if name not in {'selectedChecklistBoard','checklistAreas','selectedChecklistEquipment','checkstate','selectedChecklist','boardChecklistSimplifiedV1','selectedChecklistArea','checklistSelected','checksubstate','checklistNotes','checklistCategory','technicalPreDeliveryChecklistV1','checklistSystem'}: unknown.append(name)
+    return {'tool':'eqc360-read-only-dry-run-v2','source_file':source.name,'source_bytes':len(raw),'source_sha256':hashlib.sha256(raw).hexdigest(),'json_valid':True,'app':doc.get('app'),'exported_at':doc.get('exportedAt'),'collections':collections,'summary':{'store_keys':len(store),'record_collection_count':sum(x['kind']=='record_collection' for x in collections.values()),'app_state_key_count':sum(x['kind']=='app_state' for x in collections.values()),'planned_record_rows':planned,'synthetic_ids_required':synthetic,'duplicate_ids_detected':duplicates,'unclassified_keys':unknown,'photos':photo_audit(store)},'safety':{'source_modified':False,'firebase_contacted':False,'cloudflare_contacted':False,'data_imported':False,'payloads_or_photos_written_to_report':False},'next_gate':'Review photo paths and references, then run round-trip transformation tests before any staging import.'}
+def main():
+    p=argparse.ArgumentParser(); p.add_argument('backup',type=Path); p.add_argument('--report',type=Path); a=p.parse_args()
+    rendered=json.dumps(build_report(a.backup),ensure_ascii=False,indent=2)+'\n'
+    if a.report: a.report.write_text(rendered,encoding='utf-8')
+    else: print(rendered,end='')
+if __name__=='__main__': main()
