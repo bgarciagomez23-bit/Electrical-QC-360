@@ -51,6 +51,61 @@ body{background:var(--bg);color:var(--text)}.sidebar{background:#fff}.topbar{bac
 }
 #content .checklist-workspace{display:block!important}
 #content .checklist-workspace>.checklist-panel .board-check-table{width:100%!important}
+
+/* FIX DEFINITIVO: panel de checklist a ancho completo y flujo vertical */
+#content .checklist-workspace,
+.checklist-workspace {
+  display:block!important;
+  width:100%!important;
+  max-width:none!important;
+  min-width:0!important;
+  grid-column:1 / -1!important;
+  clear:both!important;
+  float:none!important;
+}
+#content .checklist-workspace > .checklist-panel,
+.checklist-workspace > .checklist-panel,
+#content .checklist-panel {
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:stretch!important;
+  width:100%!important;
+  max-width:none!important;
+  min-width:0!important;
+  grid-column:1 / -1!important;
+  flex:1 1 100%!important;
+  float:none!important;
+  clear:both!important;
+  box-sizing:border-box!important;
+}
+.checklist-panel > .toolbar,
+.checklist-panel > .bar,
+.checklist-panel > .board-check-table,
+.checklist-panel > table {
+  display:block!important;
+  width:100%!important;
+  max-width:100%!important;
+  min-width:0!important;
+  flex:0 0 auto!important;
+  float:none!important;
+  clear:both!important;
+  grid-column:1 / -1!important;
+  box-sizing:border-box!important;
+}
+.checklist-panel > .board-check-table,
+.checklist-panel > table.board-check-table {
+  display:table!important;
+  table-layout:fixed!important;
+}
+.checklist-panel > .bar { height:7px!important; }
+#content .checklist-workspace > .checklist-panel .board-check-table th:first-child,
+#content .checklist-workspace > .checklist-panel .board-check-table td:first-child {
+  width:68%!important;
+}
+@media(max-width:700px){
+  .checklist-panel > .board-check-table { min-width:620px!important; }
+  .checklist-panel { overflow-x:auto!important; }
+}
 </style><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><style id="eqcompactstyles">.eqcompactcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}.eqcompactcard{padding:12px!important;margin:0!important}.eqcompactcard h3{margin:0 0 8px!important;font-size:1.08rem}.eqcompactgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px}.eqcompactitem{font-size:.88rem;line-height:1.25;display:flex;flex-direction:column;min-width:0;padding:3px 0}.eqcompactitem b{font-size:.78rem;color:var(--muted,#777);font-weight:600}.eqcompactitem span{overflow-wrap:anywhere}.eqnotes{font-size:.82rem;margin:6px 0!important}.eqcompactphotos{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.eqcompactphotos img{width:82px;height:76px;object-fit:cover;border-radius:7px;border:1px solid var(--line);cursor:pointer}.eqcompactactions{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}.eqcompactactions .btn{padding:5px 8px!important;font-size:.78rem!important}@media(max-width:600px){.eqcompactcards{grid-template-columns:1fr}.eqcompactgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.eqcompactcard{padding:10px!important}}</style><style id="eqform-align-fix">.formgrid{align-items:start}.formgrid>.field,.formgrid>div{align-self:start}.formgrid .field select{height:auto;min-height:40px;align-self:start}</style><style id="eq-photo-zoom-style">#eqPhotoZoom{position:fixed;inset:0;background:rgba(4,9,18,.94);z-index:99999;display:none;align-items:center;justify-content:center;padding:58px 18px 78px}#eqPhotoZoom.open{display:flex}#eqPhotoZoomImg{max-width:100%;max-height:100%;object-fit:contain;transform-origin:center center;transition:transform .12s ease;cursor:grab}#eqPhotoZoomTop{position:absolute;top:14px;right:14px;display:flex;gap:8px}#eqPhotoZoomControls{position:absolute;bottom:18px;display:flex;gap:8px;align-items:center}#eqPhotoZoom button{background:#172a42;color:#fff;border:1px solid #526780;border-radius:9px;padding:10px 15px;font-size:18px}#eqPhotoZoomLabel{color:white;min-width:58px;text-align:center;font-weight:600}@media(max-width:600px){#eqPhotoZoom{padding:55px 8px 85px}#eqPhotoZoom button{padding:12px 16px}}</style><style>.check-article-link{display:inline;text-align:left;border:0;background:transparent;color:inherit;padding:0;font:inherit;cursor:pointer;line-height:1.5}.check-article-link:hover{text-decoration:underline;color:#1d4ed8}.check-article-link:focus-visible{outline:2px solid #2563eb;outline-offset:3px;border-radius:3px}</style></head><body><div class="layout"><aside class="sidebar"><div class="brand"><div class="brand-icon">⚡</div><div><strong>ELECTRICAL QC <span style="color:#35b9ff">360</span></strong><small>QUALITY CONTROL SYSTEM</small></div></div><div class="nav-title">WORKSPACE</div><nav class="nav" id="nav"></nav><div class="sidefoot"><b>● QC WORKSPACE</b>Prototipo · Respaldo local y nube configurable</div></aside><main class="main"><header class="topbar"><div class="crumb"><span class="mobiletoggle">☰ &nbsp;</span> ELECTRICAL QC 360 / <b id="crumb">Dashboard</b></div><div class="topactions"><span class="demo">● PROTOTIPO</span><div class="avatar">QC</div></div></header><div class="content" id="content"></div></main></div><div class="modalback" id="modalback"><div class="modal" id="modal"></div></div>
 <script>
 const menu=[['Dashboard','▦'],['Áreas','📍'],['Levantamiento de equipos','🔌'],['Proyectos','⌂'],['Recordatorios','⏰'],['Planificación semanal','🗓️'],['Mediciones','📏'],['Inspecciones','☑'],['Bitácora diaria','▣'],['Recepción de materiales','📦'],['Checklists','☷'],['Plan ITP','▤'],['Pruebas eléctricas','ϟ'],['No conformidades','⚠'],['Informes','▧'],['Liberaciones','✓'],['TAG Maestro','🏷️'],['Trazabilidad','↔'],['Indicadores KPI','◫'],['Biblioteca NEC','▣'],['Nube y respaldos','☁']];
