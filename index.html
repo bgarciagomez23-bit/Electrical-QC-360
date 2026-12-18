@@ -503,14 +503,31 @@ async function decodeCompressedShare(encoded){
 }
 async function saveShortShare(payload,button){
  const originalText=button?button.textContent:'';
- if(button){if(button.dataset.sharing==='1')return;button.dataset.sharing='1';button.disabled=true;button.textContent='Preparando enlace…';}
+ if(button){if(button.dataset.sharing==='1')return;button.dataset.sharing='1';button.disabled=true;button.textContent='Guardando contenido…';}
  try{
-  const url=await makeCompressedShareUrl(payload);
-  if(button)button.textContent='Enlace listo';
-  await copySharedUrl(url);
+  await firebaseInit();
+  if(!fbDb||!fbAuth||!fbAuth.currentUser)throw new Error('Firebase no está autenticado. No se puede crear el enlace corto.');
+  const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+  const makeId=()=>{const bytes=new Uint8Array(20);crypto.getRandomValues(bytes);return Array.from(bytes,b=>alphabet[b%alphabet.length]).join('');};
+  let shareId='',saved=false,lastError=null;
+  for(let attempt=0;attempt<3&&!saved;attempt++){
+   shareId=makeId();
+   try{
+    await fbDb.collection('qc360_shares').doc(shareId).set({payload:payload,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:fbAuth.currentUser.uid});
+    saved=true;
+   }catch(err){lastError=err;if(err&&err.code!=='already-exists')throw err;}
+  }
+  if(!saved)throw lastError||new Error('No se pudo reservar un identificador único.');
+  const shortUrl=location.origin+location.pathname+'#qcs='+shareId;
+  if(button)button.textContent='Enlace corto listo';
+  try{
+   if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(shortUrl);alert('Enlace corto generado y copiado. El contenido quedó guardado para consulta.');return;}
+  }catch(copyError){console.warn('No fue posible copiar automáticamente:',copyError);}
+  prompt('Copia este enlace corto para compartir:',shortUrl);
  }catch(e){
-  console.error('Error creando enlace directo:',e);
-  alert('No se pudo generar el enlace directo. '+(e.message||String(e)));
+  console.error('No se pudo guardar el contenido compartido en Firebase:',e);
+  const detail=e&&e.code?e.code+' · '+(e.message||String(e)):(e.message||String(e));
+  alert('No se pudo crear el enlace corto en Firebase. No se copió ningún enlace largo. Verifica los permisos de la colección qc360_shares. Detalle: '+detail);
  }finally{if(button){button.disabled=false;button.textContent=originalText;delete button.dataset.sharing;}}
 }
 function shareCurrentPanel(button){shareChecklistSnapshot(decodeURIComponent(button.dataset.sys||''),decodeURIComponent(button.dataset.state||''),button.dataset.custom==='1',button.dataset.id||'',button);}
