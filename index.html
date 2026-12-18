@@ -503,31 +503,35 @@ async function decodeCompressedShare(encoded){
 }
 async function saveShortShare(payload,button){
  const originalText=button?button.textContent:'';
- if(button){if(button.dataset.sharing==='1')return;button.dataset.sharing='1';button.disabled=true;button.textContent='Guardando contenido…';}
+ if(button){if(button.dataset.sharing==='1')return;button.dataset.sharing='1';button.disabled=true;button.textContent='Guardando checklists…';}
  try{
   await firebaseInit();
-  if(!fbDb||!fbAuth||!fbAuth.currentUser)throw new Error('Firebase no está autenticado. No se puede crear el enlace corto.');
+  if(!fbDb||!fbAuth||!fbAuth.currentUser)throw new Error('Firebase no está autenticado.');
   const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
   const makeId=()=>{const bytes=new Uint8Array(20);crypto.getRandomValues(bytes);return Array.from(bytes,b=>alphabet[b%alphabet.length]).join('');};
+  const json=JSON.stringify(payload),bytes=new TextEncoder().encode(json),chunkSize=450000;
+  const chunks=[];
+  for(let offset=0;offset<bytes.length;offset+=chunkSize)chunks.push(new TextDecoder().decode(bytes.slice(offset,Math.min(offset+chunkSize,bytes.length))));
   let shareId='',saved=false,lastError=null;
   for(let attempt=0;attempt<3&&!saved;attempt++){
    shareId=makeId();
    try{
-    await fbDb.collection('qc360_shares').doc(shareId).set({payload:payload,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:fbAuth.currentUser.uid});
-    saved=true;
+    const doc=fbDb.collection('qc360_shares').doc(shareId);
+    const batch=fbDb.batch();
+    batch.set(doc,{type:'eqc360-checklist-view',version:3,chunkCount:chunks.length,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:fbAuth.currentUser.uid});
+    chunks.forEach((chunk,index)=>batch.set(doc.collection('parts').doc(String(index).padStart(4,'0')),{index:index,data:chunk}));
+    await batch.commit();saved=true;
    }catch(err){lastError=err;if(err&&err.code!=='already-exists')throw err;}
   }
-  if(!saved)throw lastError||new Error('No se pudo reservar un identificador único.');
+  if(!saved)throw lastError||new Error('No se pudo crear el identificador del enlace.');
   const shortUrl=location.origin+location.pathname+'#qcs='+shareId;
   if(button)button.textContent='Enlace corto listo';
-  try{
-   if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(shortUrl);alert('Enlace corto generado y copiado. El contenido quedó guardado para consulta.');return;}
-  }catch(copyError){console.warn('No fue posible copiar automáticamente:',copyError);}
+  try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(shortUrl);alert('Enlace corto generado y copiado. Se guardaron '+(payload.kind==='area'?(payload.checklists||[]).length:1)+' checklist(s).');return;}}catch(copyError){console.warn('No fue posible copiar automáticamente:',copyError);}
   prompt('Copia este enlace corto para compartir:',shortUrl);
  }catch(e){
-  console.error('No se pudo guardar el contenido compartido en Firebase:',e);
+  console.error('No se pudo guardar el contenido compartido:',e);
   const detail=e&&e.code?e.code+' · '+(e.message||String(e)):(e.message||String(e));
-  alert('No se pudo crear el enlace corto en Firebase. No se copió ningún enlace largo. Verifica los permisos de la colección qc360_shares. Detalle: '+detail);
+  alert('No se pudo crear el enlace corto. No se copió ningún enlace largo. Detalle: '+detail);
  }finally{if(button){button.disabled=false;button.textContent=originalText;delete button.dataset.sharing;}}
 }
 function shareCurrentPanel(button){shareChecklistSnapshot(decodeURIComponent(button.dataset.sys||''),decodeURIComponent(button.dataset.state||''),button.dataset.custom==='1',button.dataset.id||'',button);}
@@ -561,7 +565,20 @@ function shareLightingForceChecklist(){
  copySharedUrl(url);
 }
 function readSharedChecklistFromHash(){try{const compressed=location.hash.match(/^#qcsharez=([A-Za-z0-9_-]+)$/);if(compressed)return {type:'eqc360-checklist-view',version:3,kind:'compressed',encoded:compressed[1]};const short=location.hash.match(/^#qcs=([A-Za-z0-9]{10,40})$/);if(short)return {type:'eqc360-checklist-view',version:3,kind:'remote',shareId:short[1]};const m=location.hash.match(/^#qcshare=([A-Za-z0-9_-]+)$/);if(!m)return null;let b=m[1].replace(/-/g,"+").replace(/_/g,"/");while(b.length%4)b+="=";const d=JSON.parse(decodeURIComponent(escape(atob(b))));return d.type==="eqc360-checklist-view"&&((d.version===1&&Array.isArray(d.rows))||(d.version===2&&d.kind==="standard"&&Array.isArray(d.items)))?d:null;}catch(e){return null;}}
-async function loadRemoteSharedChecklist(id){try{if(!window.firebase||!firebase.firestore)throw new Error('No se pudo cargar Firebase.');const app=window.firebase.apps.length?firebase.app():firebase.initializeApp(firebaseConfig);const snap=await app.firestore().collection('qc360_shares').doc(id).get();if(!snap.exists)throw new Error('El enlace no existe o ya no está disponible.');const data=snap.data()||{},payload=data.payload;if(!payload||payload.type!=='eqc360-checklist-view'||payload.version!==3||!['standard','area'].includes(payload.kind))throw new Error('El contenido compartido no es válido.');renderSharedChecklistView(payload);}catch(e){document.body.innerHTML='<main class="shared-checklist"><h2>No se pudo abrir el checklist</h2><p>'+esc(e.message||String(e))+'</p><p>Solicita al responsable que verifique el enlace.</p></main>';}}
+async function loadRemoteSharedChecklist(id){try{
+ if(!window.firebase||!firebase.firestore)throw new Error('No se pudo cargar Firebase.');
+ const app=window.firebase.apps.length?firebase.app():firebase.initializeApp(firebaseConfig),db=app.firestore(),doc=db.collection('qc360_shares').doc(id),snap=await doc.get();
+ if(!snap.exists)throw new Error('El enlace no existe o ya no está disponible.');
+ const meta=snap.data()||{};let payload=meta.payload;
+ if(!payload&&Number.isInteger(meta.chunkCount)&&meta.chunkCount>0){
+  const parts=await doc.collection('parts').get();
+  if(parts.size!==meta.chunkCount)throw new Error('El contenido compartido está incompleto.');
+  const ordered=parts.docs.sort((a,b)=>Number(a.data().index)-Number(b.data().index));
+  payload=JSON.parse(ordered.map(x=>x.data().data||'').join(''));
+ }
+ if(!payload||payload.type!=='eqc360-checklist-view'||payload.version!==3||!['standard','area'].includes(payload.kind))throw new Error('El contenido compartido no es válido.');
+ renderSharedChecklistView(payload);
+ }catch(e){document.body.innerHTML='<main class="shared-checklist"><h2>No se pudo abrir el checklist</h2><p>'+esc(e.message||String(e))+'</p><p>Solicita al responsable que verifique el enlace.</p></main>';}}
 function renderSharedChecklistView(data){
  const stamp=data.createdAt?new Date(data.createdAt).toLocaleDateString('es-GT'):'—';
  const escape=esc;
