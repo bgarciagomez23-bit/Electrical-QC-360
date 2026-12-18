@@ -450,10 +450,19 @@ function withShareTimeout(promise,label,ms=15000){
  return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+' excedió '+Math.round(ms/1000)+' segundos. Revisa la conexión y la configuración de Firebase.')),ms);})]).finally(()=>clearTimeout(timer));
 }
 async function copySharedUrl(url){
+ let finalUrl=url,shortened=false;
  try{
-  if(navigator.clipboard&&navigator.clipboard.writeText){await withShareTimeout(navigator.clipboard.writeText(url),'La copia al portapapeles',5000);alert('Enlace generado y copiado. Ya puedes compartirlo.');return;}
+  finalUrl=await withShareTimeout(shortenSharedUrl(url),'El acortamiento del enlace',8000);
+  shortened=!!finalUrl&&finalUrl.length<url.length;
+ }catch(e){console.warn('No se pudo acortar el enlace; se utilizará el enlace completo:',e);}
+ try{
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+   await withShareTimeout(navigator.clipboard.writeText(finalUrl),'La copia al portapapeles',5000);
+   alert(shortened?'Enlace corto generado y copiado. Ya puedes compartirlo.':'El enlace se generó, pero no se pudo acortar. Se copió el enlace completo.');
+   return;
+  }
  }catch(e){console.warn('No fue posible copiar automáticamente:',e);}
- prompt('El enlace ya fue generado. Cópialo para compartir:',url);
+ prompt(shortened?'Copia este enlace corto para compartir:':'Copia este enlace para compartir:',finalUrl);
 }
 async function makeCompressedShareUrl(payload){
  if(!window.CompressionStream)throw new Error('Este navegador no admite enlaces comprimidos.');
