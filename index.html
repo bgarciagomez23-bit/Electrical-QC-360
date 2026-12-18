@@ -445,18 +445,21 @@ function removeLightingForceRow(i){const rows=lightingForceRows(),r=rows[i];if(!
 function updateLightingForceCell(row,col,value){const rows=lightingForceRows();if(!rows[row])return;rows[row].checks[col]=rows[row].checks[col]===value?'':value;persist();render('Checklists');}
 function updateLightingForceText(row,field,value){const rows=lightingForceRows();if(!rows[row])return;rows[row][field]=value;persist();}
 async function shortenSharedUrl(url){
- const endpoint='https://is.gd/create.php?format=json&url='+encodeURIComponent(url);
- let lastError=null;
- for(const requestUrl of [endpoint,'https://proxy.cors.dev/'+endpoint]){
-  try{
-   const response=await withShareTimeout(fetch(requestUrl,{method:'GET',mode:'cors',cache:'no-store'}),'La conexión con el acortador',8000);
-   if(!response.ok)throw new Error('El acortador respondió HTTP '+response.status);
-   const result=await response.json();
-   if(result.errorcode||!result.shorturl)throw new Error(result.errormessage||'El acortador no devolvió un enlace válido.');
-   return result.shorturl;
-  }catch(e){lastError=e;console.warn('Intento de acortamiento fallido:',e);}
- }
- throw lastError||new Error('No fue posible acortar el enlace.');
+ return new Promise((resolve,reject)=>{
+  const callback='eqc360Short_'+Date.now()+'_'+Math.floor(Math.random()*1000000);
+  const script=document.createElement('script');
+  let finished=false;
+  const cleanup=()=>{if(script.parentNode)script.parentNode.removeChild(script);try{delete window[callback];}catch(e){window[callback]=undefined;}};
+  const timer=setTimeout(()=>{if(finished)return;finished=true;cleanup();reject(new Error('is.gd no respondió a la solicitud de acortamiento.'));},12000);
+  window[callback]=data=>{
+   if(finished)return;finished=true;clearTimeout(timer);cleanup();
+   if(data&&data.shorturl&&!data.errorcode)resolve(data.shorturl);
+   else reject(new Error(data&&data.errormessage||'El servicio no devolvió un enlace corto.'));
+  };
+  script.onerror=()=>{if(finished)return;finished=true;clearTimeout(timer);cleanup();reject(new Error('No se pudo conectar con el servicio de enlaces cortos.'));};
+  script.src='https://is.gd/create.php?format=json&callback='+callback+'&url='+encodeURIComponent(url);
+  document.head.appendChild(script);
+ });
 }
 function withShareTimeout(promise,label,ms=15000){
  let timer;
