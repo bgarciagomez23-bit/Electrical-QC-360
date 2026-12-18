@@ -878,7 +878,25 @@ function renderAreas(){
 }
 function selectAreaEquipmentView(name){store.selectedAreaEquipmentView=name||'';persist();render('Áreas')}
 function addArea(){showModal('Agregar área','<div class="field"><label>Nombre del área</label><input id="areaname" placeholder="Ej. Subestación 3, Nivel 1, Bodega"></div>','Guardar',()=>{const n=$('#areaname').value.trim();if(!n)return alert('Ingresa el nombre');store.areas=store.areas||[];if(store.areas.some(a=>a.name.toLowerCase()===n.toLowerCase()))return alert('Ya existe');store.areas.push({id:'AR-'+Date.now(),name:n});persist();render('Áreas')})}
-function editArea(i){const a=store.areas[i],n=prompt('Nombre del área:',a.name);if(n===null||!n.trim())return;a.name=n.trim();persist();render('Áreas')}
+function editArea(i){
+ const a=store.areas[i];if(!a)return alert('No se encontró el área seleccionada.');
+ const oldName=String(a.name||'').trim(),n=prompt('Nombre del área:',oldName);
+ if(n===null)return;
+ const newName=n.trim();if(!newName)return alert('Ingresa un nombre válido para el área.');
+ if(newName.toLowerCase()===oldName.toLowerCase()){a.name=newName;persist();render('Áreas');return;}
+ if((store.areas||[]).some((x,j)=>j!==i&&String(x.name||'').trim().toLowerCase()===newName.toLowerCase()))return alert('Ya existe un área con ese nombre en el catálogo.');
+ const sameArea=v=>String(v||'').trim().toLowerCase()===oldName.toLowerCase();
+ a.name=newName;
+ (store.equipmentSurvey||[]).forEach(x=>{if(sameArea(x.location))x.location=newName;if(sameArea(x.area))x.area=newName;});
+ (store.customChecklists||[]).forEach(x=>{if(sameArea(x.area))x.area=newName;});
+ store.checklistAreas=store.checklistAreas||{};
+ Object.keys(store.checklistAreas).forEach(key=>{if(sameArea(store.checklistAreas[key]))store.checklistAreas[key]=newName;});
+ if(sameArea(store.selectedAreaEquipmentView))store.selectedAreaEquipmentView=newName;
+ if(sameArea(store.selectedChecklistArea))store.selectedChecklistArea=newName;
+ persist();
+ cloudSyncState='Cambio de nombre de área guardado; sincronizando…';
+ render('Áreas');
+}
 function deleteArea(i){if(!confirm('Eliminar área del catálogo? Los registros existentes conservan su ubicación.'))return;store.areas.splice(i,1);persist();render('Áreas')}
 function manageSurveyPhotos(i,mode){const x=store.equipmentSurvey[i];if(!x)return;const inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.multiple=true;inp.capture='environment';inp.onchange=()=>{const files=[...inp.files];if(!files.length)return;let left=files.length;const pics=[];files.forEach(f=>{const rd=new FileReader();rd.onload=ev=>{const im=new Image();im.onload=()=>{const sc=Math.min(1000/im.width,1000/im.height,1),cv=document.createElement('canvas');cv.width=Math.round(im.width*sc);cv.height=Math.round(im.height*sc);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);pics.push(cv.toDataURL('image/jpeg',.7));if(--left===0){x.photos=x.photos||[];if(mode==='replace')x.photos=pics;else x.photos.push(...pics);persist();render('Levantamiento de equipos')}};im.src=ev.target.result};rd.readAsDataURL(f)})};inp.click()}
 function deleteSurveyPhoto(i,p){if(!confirm('Eliminar esta foto?'))return;store.equipmentSurvey[i].photos.splice(p,1);persist();render('Levantamiento de equipos')}
