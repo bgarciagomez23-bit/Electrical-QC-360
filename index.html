@@ -445,40 +445,42 @@ function removeLightingForceRow(i){const rows=lightingForceRows(),r=rows[i];if(!
 function updateLightingForceCell(row,col,value){const rows=lightingForceRows();if(!rows[row])return;rows[row].checks[col]=rows[row].checks[col]===value?'':value;persist();render('Checklists');}
 function updateLightingForceText(row,field,value){const rows=lightingForceRows();if(!rows[row])return;rows[row][field]=value;persist();}
 async function shortenSharedUrl(url){
+ if(!/^https?:\\/\\//i.test(url))throw new Error('La dirección que se va a acortar no es válida.');
+ if(url.length>5000)throw new Error('El enlace supera el límite de 5,000 caracteres admitido por is.gd. Reduce el contenido compartido.');
  return new Promise((resolve,reject)=>{
   const callback='eqc360Short_'+Date.now()+'_'+Math.floor(Math.random()*1000000);
   const script=document.createElement('script');
   let finished=false;
   const cleanup=()=>{if(script.parentNode)script.parentNode.removeChild(script);try{delete window[callback];}catch(e){window[callback]=undefined;}};
-  const timer=setTimeout(()=>{if(finished)return;finished=true;cleanup();reject(new Error('is.gd no respondió a la solicitud de acortamiento.'));},12000);
+  const finish=(fn,value)=>{if(finished)return;finished=true;clearTimeout(timer);cleanup();fn(value);};
+  const timer=setTimeout(()=>finish(reject,new Error('is.gd no respondió dentro del tiempo permitido.')),20000);
   window[callback]=data=>{
-   if(finished)return;finished=true;clearTimeout(timer);cleanup();
-   if(data&&data.shorturl&&!data.errorcode)resolve(data.shorturl);
-   else reject(new Error(data&&data.errormessage||'El servicio no devolvió un enlace corto.'));
+   if(data&&data.shorturl&&!data.errorcode)finish(resolve,data.shorturl);
+   else finish(reject,new Error(data&&data.errormessage||'is.gd no devolvió un enlace corto.'));
   };
-  script.onerror=()=>{if(finished)return;finished=true;clearTimeout(timer);cleanup();reject(new Error('No se pudo conectar con el servicio de enlaces cortos.'));};
+  script.onerror=()=>finish(reject,new Error('No se pudo conectar con is.gd.'));
   script.src='https://is.gd/create.php?format=json&callback='+callback+'&url='+encodeURIComponent(url);
   document.head.appendChild(script);
  });
 }
-function withShareTimeout(promise,label,ms=15000){
- let timer;
- return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+' excedió '+Math.round(ms/1000)+' segundos. Revisa la conexión y la configuración de Firebase.')),ms);})]).finally(()=>clearTimeout(timer));
-}
 async function copySharedUrl(url){
- let finalUrl=url,shortened=false;
+ let finalUrl;
  try{
-  finalUrl=await withShareTimeout(shortenSharedUrl(url),'El acortamiento del enlace',8000);
-  shortened=!!finalUrl&&finalUrl.length<url.length;
- }catch(e){console.warn('No se pudo acortar el enlace; se utilizará el enlace completo:',e);}
+  finalUrl=await shortenSharedUrl(url);
+  if(!finalUrl||finalUrl===url||finalUrl.length>=url.length)throw new Error('El servicio no devolvió una dirección más corta.');
+ }catch(e){
+  console.error('Error al acortar el enlace:',e);
+  alert('No se pudo acortar el enlace. No se copió la dirección larga. Detalle: '+(e.message||String(e)));
+  return;
+ }
  try{
   if(navigator.clipboard&&navigator.clipboard.writeText){
-   await withShareTimeout(navigator.clipboard.writeText(finalUrl),'La copia al portapapeles',5000);
-   alert(shortened?'Enlace corto generado y copiado. Ya puedes compartirlo.':'El enlace se generó, pero no se pudo acortar. Se copió el enlace completo.');
+   await navigator.clipboard.writeText(finalUrl);
+   alert('Enlace corto generado y copiado. Ya puedes compartirlo.');
    return;
   }
  }catch(e){console.warn('No fue posible copiar automáticamente:',e);}
- prompt(shortened?'Copia este enlace corto para compartir:':'Copia este enlace para compartir:',finalUrl);
+ prompt('Copia este enlace corto para compartir:',finalUrl);
 }
 async function makeCompressedShareUrl(payload){
  if(!window.CompressionStream)throw new Error('Este navegador no admite enlaces comprimidos.');
