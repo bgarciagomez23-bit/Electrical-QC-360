@@ -445,7 +445,7 @@ function removeLightingForceRow(i){const rows=lightingForceRows(),r=rows[i];if(!
 function updateLightingForceCell(row,col,value){const rows=lightingForceRows();if(!rows[row])return;rows[row].checks[col]=rows[row].checks[col]===value?'':value;persist();render('Checklists');}
 function updateLightingForceText(row,field,value){const rows=lightingForceRows();if(!rows[row])return;rows[row][field]=value;persist();}
 async function shortenSharedUrl(url){
- if(!/^https?:\\/\\//i.test(url))throw new Error('La dirección que se va a acortar no es válida.');
+ if(!(url.startsWith('https://')||url.startsWith('http://')))throw new Error('La dirección que se va a acortar no es válida.');
  if(url.length>5000)throw new Error('El enlace supera el límite de 5,000 caracteres admitido por is.gd. Reduce el contenido compartido.');
  return new Promise((resolve,reject)=>{
   const callback='eqc360Short_'+Date.now()+'_'+Math.floor(Math.random()*1000000);
