@@ -504,9 +504,21 @@ async function saveShortShare(payload,button){
 function shareCurrentPanel(button){shareChecklistSnapshot(decodeURIComponent(button.dataset.sys||''),decodeURIComponent(button.dataset.state||''),button.dataset.custom==='1',button.dataset.id||'',button);}
 function shareChecklistSnapshot(sys,stateKey,isCustom,id,button){const custom=isCustom?(store.customChecklists||[]).find(x=>x.id===id):null;if(isCustom&&!custom)return alert('No se encontró el checklist seleccionado.');const items=custom?(custom.items||[]):(checklistItems[sys]||[]);const category=custom?.category||store.checklistCategory||'';const isBoard=category==='Tableros eléctricos';const rows=isBoard?boardSubcriteria.flatMap((source,i)=>boardVisibleSubcriteria(i).map(({j,label:subLabel})=>({label:String(subLabel||source?.[0]||''),status:checklistOutputStatus(stateKey,i,j),sourceIndex:i,subIndex:j}))):items.map((label,i)=>({label:String(label||''),status:checklistItemStatus(stateKey,i),sourceIndex:i}));const groups=isBoard?boardDisplayGroups.map(g=>({title:g.title,items:g.sources.flatMap(i=>boardVisibleSubcriteria(i).map(({j})=>rows.find(r=>r.sourceIndex===i&&r.subIndex===j)).filter(Boolean))})):null;const payload={type:'eqc360-checklist-view',version:3,kind:'standard',title:String(custom?.name||sys||'Checklist'),category:String(category),area:String(custom?.area||store.selectedChecklistArea||''),createdAt:new Date().toISOString(),notes:String((store.checklistNotes||{})[stateKey]||''),items:rows,groups};saveShortShare(payload,button);}
 function areaChecklistEntries(area){
- const selected=String(area||'').trim().toLowerCase(),entries=[];
- (store.customChecklists||[]).filter(c=>String(c.area||'').trim().toLowerCase()===selected).forEach(c=>entries.push({title:String(c.name||'Checklist'),category:String(c.category||''),stateKey:'custom:'+c.id,items:Array.isArray(c.items)?c.items:[]}));
- Object.keys(checklistItems||{}).forEach(sys=>{if(String((store.checklistAreas||{})[sys]||'').trim().toLowerCase()===selected&&!entries.some(x=>x.title===sys&&x.category===sys))entries.push({title:sys,category:sys,stateKey:sys,items:checklistItems[sys]||[]});});
+ const norm=value=>String(value||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').trim().replace(/\\s+/g,' ').toLocaleLowerCase('es');
+ const selected=norm(area),entries=[],seen=new Set(),areas=store.checklistAreas||{};
+ if(!selected)return entries;
+ (Array.isArray(store.customChecklists)?store.customChecklists:[]).forEach(c=>{
+  if(!c||!c.id)return;
+  const assigned=c.area||areas[c.name]||areas[c.id]||areas['custom:'+c.id]||'';
+  if(norm(assigned)!==selected)return;
+  const key='custom:'+String(c.id);if(seen.has(key))return;seen.add(key);
+  entries.push({id:String(c.id),title:String(c.name||'Checklist'),category:String(c.category||''),stateKey:key,items:Array.isArray(c.items)?c.items:[]});
+ });
+ Object.keys(checklistItems||{}).forEach(sys=>{
+  if(norm(areas[sys])!==selected)return;
+  const key='template:'+sys;if(seen.has(key))return;seen.add(key);
+  entries.push({title:sys,category:sys,stateKey:sys,items:checklistItems[sys]||[]});
+ });
  return entries;
 }
 async function shareAllChecklistsForArea(area,button){
@@ -625,7 +637,7 @@ function renderChecklists(){
  store.equipmentSurvey=Array.isArray(store.equipmentSurvey)?store.equipmentSurvey:[];
  normalizeAreaCatalog();const areas=areaOptions().slice().sort((a,b)=>a.localeCompare(b,'es'));
  if(!areas.includes(store.selectedChecklistArea))store.selectedChecklistArea=areas[0]||'';
- const selectedArea=store.selectedChecklistArea,matched=custom.filter(x=>(x.area||'').trim().toLowerCase()===String(selectedArea||'').trim().toLowerCase());
+ const selectedArea=store.selectedChecklistArea,matched=areaChecklistEntries(selectedArea).filter(x=>x.id).map(entry=>custom.find(c=>String(c.id)===entry.id)).filter(Boolean);
  const areaShareCount=selectedArea?areaChecklistEntries(selectedArea).length:0;
  const areaEquipment=store.equipmentSurvey.filter(x=>String(x.location||x.area||'').trim().toLowerCase()===String(selectedArea||'').trim().toLowerCase());
  const equipmentTypes=[...new Set(areaEquipment.map(x=>x.type||'Otro equipo'))];
@@ -857,7 +869,7 @@ function checklistAreaPrintTable(items,stateKey,isBoard){
  return '<table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:9pt">'+head+'<tbody>'+body+'</tbody></table>';
 }
 function printAllChecklistsForArea(area){
- const list=(store.customChecklists||[]).filter(c=>(c.area||'').trim().toLowerCase()===String(area||'').trim().toLowerCase());
+ const list=areaChecklistEntries(area).filter(c=>c.id).map(entry=>(store.customChecklists||[]).find(c=>String(c.id)===entry.id)).filter(Boolean);
  if(!list.length)return alert('No hay checklists asociados a esta área.');
  const sections=[],rows=[];
  let total=0,conformes=0,noConformes=0,noAplica=0,pendientes=0;
